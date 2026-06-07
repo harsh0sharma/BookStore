@@ -1,0 +1,1372 @@
+openapi: 3.0.3
+info:
+  title: eCommerce Bookstore API
+  description: |
+    RESTful API for an eCommerce bookstore application with features including:
+    - User authentication
+    - Book catalog browsing and searching
+    - Shopping cart management
+    - Order processing and history
+    - Payment processing
+    - Personalized recommendations
+    
+    ## Authentication
+    Most endpoints require authentication using Bearer token (JWT).
+    Include the token in the Authorization header: `Authorization: Bearer <token>`
+    
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@bookstore.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.bookstore.com/v1
+    description: Production server
+  - url: https://staging-api.bookstore.com/v1
+    description: Staging server
+  - url: http://localhost:3000/v1
+    description: Development server
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Books
+    description: Book catalog operations
+  - name: Categories
+    description: Category browsing
+  - name: Cart
+    description: Shopping cart management
+  - name: Orders
+    description: Order management
+  - name: Payments
+    description: Payment processing
+  - name: Recommendations
+    description: Personalized book recommendations
+
+paths:
+  # ==================== Authentication ====================
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user and receive JWT token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: john.doe@example.com
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                      user:
+                        $ref: '#/components/schemas/User'
+                      expiresIn:
+                        type: integer
+                        description: Token expiration time in seconds
+                        example: 86400
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+  # ==================== Books ====================
+  /books:
+    get:
+      tags:
+        - Books
+      summary: Get all books
+      description: Retrieve a paginated list of books with optional filtering
+      operationId: getAllBooks
+      parameters:
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: category
+          in: query
+          description: Filter by category slug
+          schema:
+            type: string
+            example: fiction
+        - name: author
+          in: query
+          description: Filter by author name
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          description: Minimum price filter
+          schema:
+            type: number
+            format: float
+        - name: maxPrice
+          in: query
+          description: Maximum price filter
+          schema:
+            type: number
+            format: float
+        - name: inStock
+          in: query
+          description: Filter only books in stock
+          schema:
+            type: boolean
+            default: false
+        - name: featured
+          in: query
+          description: Filter only featured books
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [title, price, rating, created_at]
+            default: created_at
+        - name: sortOrder
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      books:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Book'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+  /books/{bookId}:
+    get:
+      tags:
+        - Books
+      summary: Get book by ID
+      description: Retrieve detailed information about a specific book
+      operationId: getBookById
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          description: Book UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/BookDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /books/search:
+    get:
+      tags:
+        - Books
+      summary: Search books
+      description: Full-text search across book titles and descriptions
+      operationId: searchBooks
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search query
+          schema:
+            type: string
+            minLength: 2
+            example: harry potter
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      books:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Book'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                      query:
+                        type: string
+                        example: harry potter
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+  # ==================== Categories ====================
+  /categories:
+    get:
+      tags:
+        - Categories
+      summary: Get all categories
+      description: Retrieve hierarchical list of all book categories
+      operationId: getAllCategories
+      parameters:
+        - name: includeInactive
+          in: query
+          description: Include inactive categories
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+
+  # ==================== Cart ====================
+  /cart:
+    get:
+      tags:
+        - Cart
+      summary: View cart
+      description: Get current user's shopping cart with all items
+      operationId: viewCart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /cart/items:
+    post:
+      tags:
+        - Cart
+      summary: Add item to cart
+      description: Add a book to the shopping cart or update quantity if already exists
+      operationId: addCartItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - bookId
+                - quantity
+              properties:
+                bookId:
+                  type: string
+                  format: uuid
+                  example: 550e8400-e29b-41d4-a716-446655440000
+                quantity:
+                  type: integer
+                  minimum: 1
+                  example: 2
+      responses:
+        '200':
+          description: Item added to cart
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CartItem'
+                  message:
+                    type: string
+                    example: Item added to cart successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /cart/items/{itemId}:
+    delete:
+      tags:
+        - Cart
+      summary: Remove item from cart
+      description: Remove a specific item from the shopping cart
+      operationId: removeCartItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: Cart item ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Item removed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Item removed from cart
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    patch:
+      tags:
+        - Cart
+      summary: Update cart item quantity
+      description: Update the quantity of an item in the cart
+      operationId: updateCartItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: Cart item ID
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - quantity
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                  example: 3
+      responses:
+        '200':
+          description: Quantity updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CartItem'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ==================== Orders ====================
+  /orders:
+    post:
+      tags:
+        - Orders
+      summary: Create order
+      description: Create a new order from cart items
+      operationId: createOrder
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - shippingAddressId
+                - billingAddressId
+              properties:
+                shippingAddressId:
+                  type: integer
+                  example: 1
+                billingAddressId:
+                  type: integer
+                  example: 1
+                notes:
+                  type: string
+                  example: Please deliver between 9 AM - 5 PM
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+                  message:
+                    type: string
+                    example: Order placed successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    get:
+      tags:
+        - Orders
+      summary: Get order history
+      description: Retrieve user's order history with pagination
+      operationId: getOrderHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filter by order status
+          schema:
+            type: string
+            enum: [pending, processing, shipped, delivered, cancelled, refunded]
+      responses:
+        '200':
+          description: Order history retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      orders:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Order'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /orders/{orderId}:
+    get:
+      tags:
+        - Orders
+      summary: Get order details
+      description: Retrieve detailed information about a specific order
+      operationId: getOrderById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Order UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OrderDetail'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /orders/{orderId}/buy-again:
+    post:
+      tags:
+        - Orders
+      summary: Buy again
+      description: Add all items from a previous order to the cart
+      operationId: buyAgain
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Order UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Items added to cart
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      itemsAdded:
+                        type: integer
+                        example: 3
+                      cart:
+                        $ref: '#/components/schemas/Cart'
+                  message:
+                    type: string
+                    example: Items from order added to cart
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ==================== Payments ====================
+  /payments:
+    post:
+      tags:
+        - Payments
+      summary: Make payment
+      description: Process payment for an order
+      operationId: makePayment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - orderId
+                - paymentMethod
+                - amount
+              properties:
+                orderId:
+                  type: string
+                  format: uuid
+                  example: 550e8400-e29b-41d4-a716-446655440000
+                paymentMethod:
+                  type: string
+                  enum: [credit_card, debit_card, paypal, stripe, cash_on_delivery]
+                  example: credit_card
+                amount:
+                  type: number
+                  format: float
+                  example: 51.08
+                paymentDetails:
+                  type: object
+                  description: Payment method specific details
+                  properties:
+                    cardNumber:
+                      type: string
+                      example: "4111111111111111"
+                    cardHolderName:
+                      type: string
+                      example: John Doe
+                    expiryMonth:
+                      type: integer
+                      example: 12
+                    expiryYear:
+                      type: integer
+                      example: 2025
+                    cvv:
+                      type: string
+                      example: "123"
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Payment'
+                  message:
+                    type: string
+                    example: Payment processed successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '402':
+          description: Payment failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        example: PAYMENT_FAILED
+                      message:
+                        type: string
+                        example: Payment was declined by the payment gateway
+
+  /payments/{paymentId}:
+    get:
+      tags:
+        - Payments
+      summary: Get payment details
+      description: Retrieve details of a specific payment
+      operationId: getPaymentById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          description: Payment UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Payment details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ==================== Recommendations ====================
+  /recommendations:
+    get:
+      tags:
+        - Recommendations
+      summary: Get recommended books
+      description: Get personalized book recommendations based on order history
+      operationId: getRecommendations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          description: Number of recommendations
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Recommendations retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+# ==================== Components ====================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from login endpoint
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+        firstName:
+          type: string
+          example: John
+        lastName:
+          type: string
+          example: Doe
+        phone:
+          type: string
+          example: "+1234567890"
+        role:
+          type: string
+          enum: [customer, admin, moderator]
+          example: customer
+        isActive:
+          type: boolean
+          example: true
+        emailVerified:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    Book:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        isbn:
+          type: string
+          example: "9780439708180"
+        title:
+          type: string
+          example: Harry Potter and the Sorcerer's Stone
+        subtitle:
+          type: string
+          nullable: true
+        authors:
+          type: array
+          items:
+            type: string
+          example: ["J.K. Rowling"]
+        categoryName:
+          type: string
+          example: Fiction
+        categorySlug:
+          type: string
+          example: fiction
+        price:
+          type: number
+          format: float
+          example: 24.99
+        discountPercentage:
+          type: number
+          format: float
+          example: 10
+        finalPrice:
+          type: number
+          format: float
+          example: 22.49
+        stockQuantity:
+          type: integer
+          example: 150
+        coverImageUrl:
+          type: string
+          format: uri
+          example: https://cdn.bookstore.com/covers/harry-potter.jpg
+        averageRating:
+          type: number
+          format: float
+          example: 4.8
+        totalReviews:
+          type: integer
+          example: 1250
+        isActive:
+          type: boolean
+          example: true
+        isFeatured:
+          type: boolean
+          example: true
+
+    BookDetail:
+      allOf:
+        - $ref: '#/components/schemas/Book'
+        - type: object
+          properties:
+            description:
+              type: string
+              example: The first book in the Harry Potter series...
+            publisher:
+              type: string
+              example: Scholastic
+            publicationDate:
+              type: string
+              format: date
+              example: "1998-09-01"
+            language:
+              type: string
+              example: English
+            pages:
+              type: integer
+              example: 309
+            format:
+              type: string
+              example: hardcover
+            authorDetails:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  biography:
+                    type: string
+            reviews:
+              type: array
+              items:
+                $ref: '#/components/schemas/Review'
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Fiction
+        slug:
+          type: string
+          example: fiction
+        description:
+          type: string
+          example: Fictional literature including novels and short stories
+        parentId:
+          type: integer
+          nullable: true
+          example: null
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        isActive:
+          type: boolean
+          example: true
+        displayOrder:
+          type: integer
+          example: 1
+        subcategories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    Cart:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalItems:
+          type: integer
+          example: 3
+        totalQuantity:
+          type: integer
+          example: 5
+        subtotal:
+          type: number
+          format: float
+          example: 89.97
+        estimatedTax:
+          type: number
+          format: float
+          example: 7.20
+        estimatedTotal:
+          type: number
+          format: float
+          example: 97.17
+        updatedAt:
+          type: string
+          format: date-time
+
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        cartId:
+          type: string
+          format: uuid
+        book:
+          $ref: '#/components/schemas/Book'
+        quantity:
+          type: integer
+          example: 2
+        unitPrice:
+          type: number
+          format: float
+          example: 24.99
+        totalPrice:
+          type: number
+          format: float
+          example: 49.98
+        addedAt:
+          type: string
+          format: date-time
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderNumber:
+          type: string
+          example: ORD-20240115-000123
+        userId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, processing, shipped, delivered, cancelled, refunded]
+          example: processing
+        subtotal:
+          type: number
+          format: float
+          example: 44.98
+        discountAmount:
+          type: number
+          format: float
+          example: 2.50
+        taxAmount:
+          type: number
+          format: float
+          example: 3.60
+        shippingCost:
+          type: number
+          format: float
+          example: 5.00
+        totalAmount:
+          type: number
+          format: float
+          example: 51.08
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        shippedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrderItem'
+            shippingAddress:
+              $ref: '#/components/schemas/Address'
+            billingAddress:
+              $ref: '#/components/schemas/Address'
+            payment:
+              $ref: '#/components/schemas/Payment'
+            notes:
+              type: string
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: string
+          format: uuid
+        book:
+          $ref: '#/components/schemas/Book'
+        quantity:
+          type: integer
+          example: 2
+        unitPrice:
+          type: number
+          format: float
+          example: 15.99
+        discountAmount:
+          type: number
+          format: float
+          example: 0.75
+        totalPrice:
+          type: number
+          format: float
+          example: 31.23
+
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+          format: uuid
+        addressType:
+          type: string
+          enum: [shipping, billing, both]
+        fullName:
+          type: string
+          example: John Doe
+        phone:
+          type: string
+          example: "+1234567890"
+        addressLine1:
+          type: string
+          example: 123 Main Street
+        addressLine2:
+          type: string
+          nullable: true
+          example: Apt 4B
+        city:
+          type: string
+          example: New York
+        state:
+          type: string
+          example: NY
+        postalCode:
+          type: string
+          example: "10001"
+        country:
+          type: string
+          example: USA
+        isDefault:
+          type: boolean
+          example: true
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        paymentMethod:
+          type: string
+          enum: [credit_card, debit_card, paypal, stripe, cash_on_delivery]
+          example: credit_card
+        paymentStatus:
+          type: string
+          enum: [pending, completed, failed, refunded]
+          example: completed
+        amount:
+          type: number
+          format: float
+          example: 51.08
+        transactionId:
+          type: string
+          example: TXN-123456
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: integer
+        book:
+          $ref: '#/components/schemas/Book'
+        recommendationScore:
+          type: number
+          format: float
+          example: 0.92
+          description: Score between 0 and 1
+        recommendationReason:
+          type: string
+          example: Based on your interest in Science Fiction
+        basedOnBook:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+          example: John D.
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        title:
+          type: string
+          example: A Masterpiece
+        comment:
+          type: string
+          example: This book is a timeless classic...
+        isVerifiedPurchase:
+          type: boolean
+          example: true
+        helpfulCount:
+          type: integer
+          example: 42
+        createdAt:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          example: 1
+        totalPages:
+          type: integer
+          example: 10
+        totalItems:
+          type: integer
+          example: 200
+        itemsPerPage:
+          type: integer
+          example: 20
+        hasNextPage:
+          type: boolean
+          example: true
+        hasPreviousPage:
+          type: boolean
+          example: false
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Invalid input data
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+  responses:
+    BadRequestError:
+      description: Bad request - Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: BAD_REQUEST
+              message: Invalid request parameters
+
+    UnauthorizedError:
+      description: Unauthorized - Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: UNAUTHORIZED
+              message: Authentication token is missing or invalid
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: NOT_FOUND
+              message: The requested resource was not found
+
+security:
+  - bearerAuth: []
+
+# Made with Bob
